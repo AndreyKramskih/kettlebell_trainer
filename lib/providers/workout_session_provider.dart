@@ -166,8 +166,13 @@ class WorkoutSessionProvider extends ChangeNotifier {
     if (newZone != _currentZone) {
       _currentZone = newZone;
       if (_soundEnabled) {
-        // Свисток — один раз при входе в зелёную зону (можно начинать упражнение)
-        if (newZone == PulseZone.green && _previousZone != PulseZone.green) {
+        // Свисток — один раз при входе в зелёную, если до этого пульс был
+        // в жёлтой, оранжевой или красной (т.е. опустился после нагрузки).
+        // При переходе из серой (rest) в зелёную — тишина.
+        if (newZone == PulseZone.green &&
+            (_previousZone == PulseZone.yellow ||
+                _previousZone == PulseZone.orange ||
+                _previousZone == PulseZone.red)) {
           AudioService.instance.playWhistle();
         }
         // Предупреждение — один раз при входе в красную зону

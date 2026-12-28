@@ -211,13 +211,15 @@ class _WorkoutSessionType2ScreenState extends State<WorkoutSessionType2Screen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    session.isPrep
-                                        ? 'ПОДГОТОВКА'
-                                        : (session.isBetweenRounds
-                                              ? 'ОТДЫХ МЕЖДУ КРУГАМИ'
-                                              : (session.isResting
-                                                    ? 'ОТДЫХ'
-                                                    : 'РАБОТА')),
+                                    !session.isActive && !session.isPrep
+                                        ? 'ТРЕНИРОВКА ЗАВЕРШЕНА'
+                                        : (session.isPrep
+                                              ? 'ПОДГОТОВКА'
+                                              : (session.isBetweenRounds
+                                                    ? 'ОТДЫХ МЕЖДУ КРУГАМИ'
+                                                    : (session.isResting
+                                                          ? 'ОТДЫХ'
+                                                          : 'РАБОТА'))),
                                     style: const TextStyle(
                                       fontSize: 14,
                                       color: Colors.grey,
@@ -225,9 +227,11 @@ class _WorkoutSessionType2ScreenState extends State<WorkoutSessionType2Screen> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    session.isPrep
-                                        ? 'Приготовьтесь...'
-                                        : exerciseName,
+                                    !session.isActive && !session.isPrep
+                                        ? '—'
+                                        : (session.isPrep
+                                              ? 'Приготовьтесь...'
+                                              : exerciseName),
                                     style: const TextStyle(
                                       fontSize: 20,
                                       fontWeight: FontWeight.bold,
@@ -237,7 +241,7 @@ class _WorkoutSessionType2ScreenState extends State<WorkoutSessionType2Screen> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 8),
-                                  if (!session.isPrep)
+                                  if (!session.isPrep && session.isActive)
                                     Text(
                                       'Повторений: $reps',
                                       style: const TextStyle(fontSize: 16),

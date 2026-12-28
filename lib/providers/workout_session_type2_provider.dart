@@ -56,6 +56,7 @@ class WorkoutSessionType2Provider extends ChangeNotifier {
   int _prepSeconds = 10; // по умолчанию 10 секунд
   int _prepSecondsRemaining = 0;
   bool _isPrep = false;
+  bool _firstMinuteStarted = false;
 
   bool _warningPlayed = false; // флаг, что предупреждение за 5 сек уже сыграло
 
@@ -118,6 +119,7 @@ class WorkoutSessionType2Provider extends ChangeNotifier {
     _prepSeconds = prepSeconds;
     _prepSecondsRemaining = prepSeconds;
     _isPrep = prepSeconds > 0;
+    _firstMinuteStarted = false;
 
     _currentRound = 1;
     _currentExerciseIndex = 0;
@@ -149,6 +151,13 @@ class WorkoutSessionType2Provider extends ChangeNotifier {
       // Если идёт подготовка
       if (_isPrep) {
         _prepSecondsRemaining--;
+
+        // За 5 секунд до конца подготовки — сигнал готовности
+        if (_prepSecondsRemaining == 5 && _soundEnabled) {
+          AudioService.instance.playPrepare();
+          debugPrint('🟡 Осталось 5 секунд до начала первой минуты');
+        }
+
         if (_prepSecondsRemaining <= 0) {
           _isPrep = false;
           _warningPlayed = false;
@@ -163,38 +172,42 @@ class WorkoutSessionType2Provider extends ChangeNotifier {
       _elapsedSeconds++;
       _secondsInMinute++;
 
-      // Предупреждение за 5 секунд до конца минуты
-      if (_secondsInMinute == 55 && !_warningPlayed) {
+      // Предупреждение за 5 секунд до конца минуты —
+      // только если после этой минуты будет ещё что-то (не последняя минута)
+      final isLastMinute =
+          _currentRound == (_workout?.rounds ?? 1) &&
+          _currentExerciseIndex == (_exercises.length - 1) &&
+          !_isResting &&
+          !_isBetweenRounds;
+
+      if (_secondsInMinute == 55 && !_warningPlayed && !isLastMinute) {
         _warningPlayed = true;
-        if (_soundEnabled)
-          AudioService.instance.playPrepare(); // <-- вместо playWarning
+        if (_soundEnabled) AudioService.instance.playPrepare();
         debugPrint('🟡 Осталось 5 секунд до конца минуты');
       }
 
       // Начисляем время в зоны
-      // Начисляем время в аналитические зоны по тем же порогам,
-      // что и на экране (HeartRateZones)
       final currentHR = _hrService.currentHeartRate;
       if (currentHR > 0 && _zones != null) {
         final key = _zones!.zoneKey(currentHR);
         switch (key) {
           case 'rest':
           case 'green':
-            _zone1Seconds++; // до 70% Max HR
+            _zone1Seconds++;
             break;
           case 'yellow':
           case 'orange':
-            _zone2Seconds++; // 70–90% Max HR
+            _zone2Seconds++;
             break;
           case 'red':
-            _zone3Seconds++; // >90% Max HR
+            _zone3Seconds++;
             break;
         }
       }
 
       // Конец минуты — переход
       if (_secondsInMinute >= 60) {
-        _warningPlayed = false; // сбрасываем для следующей минуты
+        _warningPlayed = false;
         _onMinuteEnd();
       }
 
@@ -205,30 +218,34 @@ class WorkoutSessionType2Provider extends ChangeNotifier {
   void _onMinuteEnd() {
     _secondsInMinute = 0;
 
-    // Если это самое начало (первая минута после подготовки)
+    // Первый запуск после подготовки — начинаем упражнение 1 первого круга.
+    // Условие: ещё ничего не начинали (первый вход).
     if (_currentRound == 1 &&
         _currentExerciseIndex == 0 &&
         !_isResting &&
-        !_isBetweenRounds) {
+        !_isBetweenRounds &&
+        !_firstMinuteStarted) {
+      _firstMinuteStarted = true;
       if (_soundEnabled) AudioService.instance.playWhistle();
       debugPrint('🟢 Первая минута, упражнение 1');
       notifyListeners();
       return;
     }
 
+    // Если был отдых между кругами — начинаем новый круг
     if (_isBetweenRounds) {
-      // Если был отдых между кругами — начинаем новый круг
       _isBetweenRounds = false;
       _currentRound++;
       _currentExerciseIndex = 0;
       _isResting = false;
-      if (_soundEnabled) AudioService.instance.playWhistle(); // сигнал к началу
+      if (_soundEnabled) AudioService.instance.playWhistle();
       debugPrint('🟢 Новый круг $_currentRound, упражнение 1');
+      notifyListeners();
       return;
     }
 
+    // Если был отдых между упражнениями — переходим к следующему упражнению
     if (_isResting) {
-      // Если был отдых — начинаем новое упражнение
       _isResting = false;
       _currentExerciseIndex++;
       if (_currentExerciseIndex >= _exercises.length) {
@@ -245,27 +262,45 @@ class WorkoutSessionType2Provider extends ChangeNotifier {
         }
       } else {
         if (_soundEnabled) AudioService.instance.playWhistle();
-        debugPrint('🟢 Упражнение $_currentExerciseIndex + 1');
+        debugPrint('🟢 Упражнение ${_currentExerciseIndex + 1}');
       }
+      notifyListeners();
+      return;
+    }
+
+    // Иначе — минута только что закончилась, и мы были в упражнении.
+    // Переходим к следующему упражнению или к отдыху/концу круга.
+    if (_currentExerciseIndex + 1 < _exercises.length) {
+      // Есть следующее упражнение — начинаем его
+      _currentExerciseIndex++;
+      if (_soundEnabled) AudioService.instance.playWhistle();
+      debugPrint('🟢 Упражнение ${_currentExerciseIndex + 1}');
     } else {
-      // Начало минуты — начинаем новое упражнение (или отдых, если упражнений больше нет)
-      if (_currentExerciseIndex >= _exercises.length) {
-        // Все упражнения в круге сделаны, но минута ещё не началась заново
+      // Это было последнее упражнение в круге
+      if (_currentRound < (_workout?.rounds ?? 1)) {
+        // Есть ещё круги — отдых между кругами
+        _isBetweenRounds = true;
         _isResting = true;
+        debugPrint('🟡 Отдых между кругами, круг $_currentRound завершён');
       } else {
-        _isResting = false;
-        if (_soundEnabled) AudioService.instance.playWhistle();
-        debugPrint(
-          '🟢 Минута началась, упражнение ${_currentExerciseIndex + 1}',
-        );
+        // Последний круг, последнее упражнение — завершаем
+        _isActive = false;
+        _timer?.cancel();
+        debugPrint('🏁 Тренировка завершена');
       }
     }
+    notifyListeners();
   }
 
   void _onHeartRateChanged() {
-    if (!_isActive || _isPaused) return;
     final hr = _hrService.currentHeartRate;
     if (hr <= 0) return;
+
+    // ВСЕГДА обновляем UI (цифра пульса) — даже после самозавершения тренировки
+    notifyListeners();
+
+    // Тренировочную логику считаем только пока активна и не на паузе
+    if (!_isActive || _isPaused) return;
 
     _heartRateHistory.add(hr);
     _chartData.add(FlSpot(_elapsedSeconds.toDouble(), hr.toDouble()));
@@ -301,9 +336,8 @@ class WorkoutSessionType2Provider extends ChangeNotifier {
     if (newZone != _currentZone) {
       _currentZone = newZone;
       if (_soundEnabled) {
-        if (newZone == PulseZone.green && _previousZone != PulseZone.green) {
-          AudioService.instance.playWhistle();
-        }
+        // Только предупреждение при входе в красную зону.
+        // Свисток при входе в зелёную в Тип 2 не нужен.
         if (newZone == PulseZone.red && _previousZone != PulseZone.red) {
           AudioService.instance.playWarning();
         }
@@ -311,8 +345,6 @@ class WorkoutSessionType2Provider extends ChangeNotifier {
       debugPrint('Зона изменилась: $_currentZone, звук: $_soundEnabled');
     }
     _previousZone = newZone;
-
-    notifyListeners();
   }
 
   void pauseSession() {

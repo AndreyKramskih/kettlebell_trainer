@@ -91,8 +91,10 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
                         children: [
                           Container(width: 12, height: 12, color: Colors.green),
                           const SizedBox(width: 8),
-                          Text(
-                            'Зелёная / восстановление (до 70%): ${_formatTime(session.zone1Seconds)}',
+                          Expanded(
+                            child: Text(
+                              'Зелёная / восстановление (до 70%): ${_formatTime(session.zone1Seconds)}',
+                            ),
                           ),
                         ],
                       ),
@@ -105,8 +107,10 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
                             color: Colors.orange,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            'Жёлтая / пороговая (70–90%): ${_formatTime(session.zone2Seconds)}',
+                          Expanded(
+                            child: Text(
+                              'Жёлтая / пороговая (70–90%): ${_formatTime(session.zone2Seconds)}',
+                            ),
                           ),
                         ],
                       ),
@@ -115,8 +119,10 @@ class _WorkoutSummaryScreenState extends State<WorkoutSummaryScreen> {
                         children: [
                           Container(width: 12, height: 12, color: Colors.red),
                           const SizedBox(width: 8),
-                          Text(
-                            'Красная (>90%): ${_formatTime(session.zone3Seconds)}',
+                          Expanded(
+                            child: Text(
+                              'Красная (>90%): ${_formatTime(session.zone3Seconds)}',
+                            ),
                           ),
                         ],
                       ),

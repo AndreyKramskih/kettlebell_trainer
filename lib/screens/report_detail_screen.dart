@@ -64,9 +64,11 @@ class ReportDetailScreen extends StatelessWidget {
                     children: [
                       Container(width: 12, height: 12, color: Colors.green),
                       const SizedBox(width: 8),
-                      Text(
-                        'Зелёная / восстановление (до 70%): '
-                        '${_formatTime(report.zone1Seconds)}',
+                      Expanded(
+                        child: Text(
+                          'Зелёная / восстановление (до 70%): '
+                          '${_formatTime(report.zone1Seconds)}',
+                        ),
                       ),
                     ],
                   ),
@@ -75,9 +77,11 @@ class ReportDetailScreen extends StatelessWidget {
                     children: [
                       Container(width: 12, height: 12, color: Colors.orange),
                       const SizedBox(width: 8),
-                      Text(
-                        'Жёлтая / пороговая (70–90%): '
-                        '${_formatTime(report.zone2Seconds)}',
+                      Expanded(
+                        child: Text(
+                          'Жёлтая / пороговая (70–90%): '
+                          '${_formatTime(report.zone2Seconds)}',
+                        ),
                       ),
                     ],
                   ),
@@ -86,8 +90,10 @@ class ReportDetailScreen extends StatelessWidget {
                     children: [
                       Container(width: 12, height: 12, color: Colors.red),
                       const SizedBox(width: 8),
-                      Text(
-                        'Красная (>90%): ${_formatTime(report.zone3Seconds)}',
+                      Expanded(
+                        child: Text(
+                          'Красная (>90%): ${_formatTime(report.zone3Seconds)}',
+                        ),
                       ),
                     ],
                   ),

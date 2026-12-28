@@ -377,9 +377,14 @@ class WorkoutSessionType3Provider extends ChangeNotifier {
   }
 
   void _onHeartRateChanged() {
-    if (!_isActive || _isPaused) return;
     final hr = _hrService.currentHeartRate;
     if (hr <= 0) return;
+
+    // ВСЕГДА обновляем UI (цифра пульса) — даже после самозавершения тренировки
+    notifyListeners();
+
+    // Тренировочную логику (зоны, калории, история) считаем только пока активна
+    if (!_isActive || _isPaused) return;
 
     _heartRateHistory.add(hr);
     _chartData.add(FlSpot(_elapsedSeconds.toDouble(), hr.toDouble()));
@@ -411,7 +416,6 @@ class WorkoutSessionType3Provider extends ChangeNotifier {
       );
     }
     _previousZone = newZone;
-    notifyListeners();
   }
 
   void _startMetronome() {
