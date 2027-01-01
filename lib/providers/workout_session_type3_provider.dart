@@ -30,8 +30,6 @@ class WorkoutSessionType3Provider extends ChangeNotifier {
   DateTime? _metronomeStart;
   int _metronomeTickIndex = 0;
 
-  static const int _hysteresis = 5;
-
   int _currentRound = 1;
   int _currentExerciseIndex = 0;
   IntervalPhase _phase = IntervalPhase.work;
@@ -394,26 +392,43 @@ class WorkoutSessionType3Provider extends ChangeNotifier {
         4.184;
     if (caloriesPerMinute > 0) _calories += caloriesPerMinute / 60.0;
 
-    PulseZone newZone = _currentZone;
-    if (_currentZone == PulseZone.green && hr >= _maxPulse) {
-      newZone = PulseZone.red;
-    } else if (_currentZone == PulseZone.red && hr <= _maxPulse - _hysteresis) {
-      newZone = PulseZone.green;
+    // Гистерезис
+    final zones = _zones!;
+    final key = zones.zoneKey(hr);
+    PulseZone newZone;
+    switch (key) {
+      case 'rest':
+        newZone = PulseZone.rest;
+        break;
+      case 'green':
+        newZone = PulseZone.green;
+        break;
+      case 'yellow':
+        newZone = PulseZone.yellow;
+        break;
+      case 'orange':
+        newZone = PulseZone.orange;
+        break;
+      default:
+        newZone = PulseZone.red;
+        break;
     }
 
     if (newZone != _currentZone) {
       _currentZone = newZone;
-      if (_soundEnabled && !_trainingSoundPlaying) {
-        if (newZone == PulseZone.green && _previousZone != PulseZone.green) {
-          AudioService.instance.playWhistle();
+      if (_soundEnabled) {
+        // Свисток — один раз при входе в зелёную, если до этого пульс был
+        // в жёлтой, оранжевой или красной (т.е. опустился после нагрузки).
+        // При переходе из серой (rest) в зелёную — тишина.
+        if (newZone == PulseZone.orange && _previousZone == PulseZone.red) {
+          AudioService.instance.playPulseNormal();
         }
+        // Только предупреждение при входе в красную зону.
         if (newZone == PulseZone.red && _previousZone != PulseZone.red) {
           AudioService.instance.playWarning();
         }
       }
-      debugPrint(
-        'Зона изменилась: $_currentZone (пропущено: $_trainingSoundPlaying)',
-      );
+      debugPrint('Зона изменилась: $_currentZone, звук: $_soundEnabled');
     }
     _previousZone = newZone;
   }
